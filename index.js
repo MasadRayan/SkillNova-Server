@@ -115,9 +115,9 @@ async function run() {
 
 
         // teacher api........................................
-        app.get('/teachers/pending', verifyFBToken, verifyAdmin, async (req, res) => {
+        app.get('/teachers/pending', verifyFBToken, verifyAdmin,  async (req, res) => {
             try {
-                const pendingTeachers = await teachersCollections .find({ status: "pending" }).toArray();
+                const pendingTeachers = await teachersCollections.find({ status: "pending" }).toArray();
                 res.send(pendingTeachers);
             } catch (error) {
                 console.error("Error fetching pending teacher requests:", error);
