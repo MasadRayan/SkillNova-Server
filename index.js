@@ -17,7 +17,7 @@ app.use(express.json());
 const serviceAccount = require("./firebase_key.json");
 
 admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
+    credential: admin.credential.cert(serviceAccount)
 });
 
 
@@ -39,9 +39,10 @@ async function run() {
         await client.connect();
 
         const usersCollections = client.db("SkillNova").collection('users');
+        const teachersCollections = client.db("SkillNova").collection('teachers')
 
         // custome Middleware...........................
-         const verifyFBToken = async (req, res, next) => {
+        const verifyFBToken = async (req, res, next) => {
             const authHeader = req.headers.authorization;
 
             if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -87,6 +88,44 @@ async function run() {
 
             res.send(result);
         });
+
+        app.post('/teachers', async (req, res) => {
+            try {
+                const { name, photo, email, experience, title, category } = req.body;
+
+                if (!name || !photo || !email || !experience || !title || !category) {
+                    return res.status(400).json({ success: false, message: 'All fields are required' });
+                }
+
+                const teacherRequest = {
+                    name,
+                    photo,
+                    email,
+                    experience,
+                    title,
+                    category,
+                    status: "pending", // always start as pending
+                    createdAt: new Date()
+                };
+
+                const result = await teachersCollections.insertOne(teacherRequest);
+
+                res.send({
+                    success: true,
+                    message: "Teacher application submitted successfully",
+                    insertedId: result.insertedId
+                });
+            } catch (error) {
+                console.error("Error submitting teacher request:", error);
+                res.status(500).json({ success: false, message: "Internal server error" });
+            }
+        });
+
+        app.get('/trachers', async(req,res) => {
+            const result = await teachersCollections.find().toArray();
+            res.send(result)
+        })
+
 
 
 
