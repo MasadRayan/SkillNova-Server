@@ -54,8 +54,6 @@ async function run() {
                 return res.status(401).send({ message: "Unauthorized: No token provided" });
             }
 
-            // verify the token
-
             try {
                 const decoded = await admin.auth().verifyIdToken(token);
                 req.decoded = decoded;
@@ -65,7 +63,32 @@ async function run() {
             }
         };
 
+        // verifyAdmin
+        const verifyAdmin = async (req, res, next) => {
+            const email = req.decoded.email;
+            const query = { email }
+            const user = await usersCollections.findOne(query);
+            if (!user || user.role !== 'admin') {
+                return res.status(403).send({ message: "Forbiddem Access" });
+            }
+            next();
+        }
+
         // Users Api..........................................
+        app.get('/users/:email/role', verifyFBToken, async (req, res) => {
+            const email = req.params.email;
+            try {
+                const user = await usersCollections.findOne(
+                    { email: { $regex: `^${email}$`, $options: 'i' } },
+                    { projection: { role: 1, _id: 0 } }
+                );
+                res.send({ role: user.role || 'student' });
+            } catch {
+                console.error(err);
+                res.status(500).send({ error: 'Internal Server Error' });
+            }
+        })
+
         app.post('/users', async (req, res) => {
             const email = req.body.email;
             const userExists = await usersCollections.findOne({ email })
@@ -89,7 +112,20 @@ async function run() {
             res.send(result);
         });
 
-        app.post('/teachers', async (req, res) => {
+
+
+        // teacher api........................................
+        app.get('/teachers/pending', verifyFBToken, verifyAdmin, async (req, res) => {
+            try {
+                const pendingTeachers = await teachersCollections .find({ status: "pending" }).toArray();
+                res.send(pendingTeachers);
+            } catch (error) {
+                console.error("Error fetching pending teacher requests:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+        app.post('/teachers', verifyFBToken, async (req, res) => {
             try {
                 const { name, photo, email, experience, title, category } = req.body;
 
@@ -121,7 +157,7 @@ async function run() {
             }
         });
 
-        app.get('/trachers', async(req,res) => {
+        app.get('/trachers', async (req, res) => {
             const result = await teachersCollections.find().toArray();
             res.send(result)
         })
