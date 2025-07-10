@@ -39,7 +39,8 @@ async function run() {
         await client.connect();
 
         const usersCollections = client.db("SkillNova").collection('users');
-        const teachersCollections = client.db("SkillNova").collection('teachers')
+        const teachersCollections = client.db("SkillNova").collection('teachers');
+        const classesCollection = client.db("SkillNova").collection('classes')
 
         // custome Middleware...........................
         const verifyFBToken = async (req, res, next) => {
@@ -63,12 +64,23 @@ async function run() {
             }
         };
 
-        // verifyAdmin
+        // verifyAdmin..............................
         const verifyAdmin = async (req, res, next) => {
             const email = req.decoded.email;
             const query = { email }
             const user = await usersCollections.findOne(query);
             if (!user || user.role !== 'admin') {
+                return res.status(403).send({ message: "Forbiddem Access" });
+            }
+            next();
+        }
+
+        // verify Teacher.............................
+        const verifyTeacher = async (req, res, next) => {
+            const email = req.decoded.email;
+            const query = { email }
+            const user = await usersCollections.findOne(query);
+            if (!user || user.role !== 'teacher') {
                 return res.status(403).send({ message: "Forbiddem Access" });
             }
             next();
@@ -89,7 +101,7 @@ async function run() {
             }
         });
 
-        app.get('/users', verifyFBToken, verifyAdmin,  async (req, res) => {
+        app.get('/users', verifyFBToken, verifyAdmin, async (req, res) => {
             try {
                 const page = parseInt(req.query.page) || 0;
                 const limit = 10;
@@ -167,7 +179,6 @@ async function run() {
             }
         });
 
-
         app.post('/teachers', verifyFBToken, async (req, res) => {
             try {
                 const { name, photo, email, experience, title, category } = req.body;
@@ -200,7 +211,6 @@ async function run() {
             }
         });
 
-
         app.patch('/teachers/:id/status', verifyFBToken, verifyAdmin, async (req, res) => {
             const id = req.params.id;
             const { status } = req.body;
@@ -222,7 +232,27 @@ async function run() {
             }
         });
 
-        
+
+
+        // classes api..................................................
+        app.post('/classes',verifyFBToken, verifyTeacher,  async (req, res) => {
+            try {
+                const newClass = req.body;
+
+                
+                newClass.totalEnrollment = 0;
+                newClass.createdAt = new Date();
+
+                const result = await classesCollection.insertOne(newClass);
+                res.send(result);
+            } catch (error) {
+                console.error("Error adding new class:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
