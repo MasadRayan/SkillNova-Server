@@ -252,8 +252,33 @@ async function run() {
             }
         });
 
+        app.get('/classes-paginated', verifyFBToken, verifyAdmin,  async (req, res) => {
+            try {
+                const page = parseInt(req.query.page) || 0;
+                const limit = 10;
+                const skip = page * limit;
 
-        app.get('/my-class/:id', async (req, res) => {
+                const classes = await classesCollection.find()
+                    .skip(skip)
+                    .limit(limit)
+                    .toArray();
+
+                const total = await classesCollection.estimatedDocumentCount();
+
+                res.send({
+                    total,
+                    page,
+                    limit,
+                    data: classes
+                });
+            } catch (error) {
+                console.error("Error fetching paginated classes:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+        app.get('/my-class/:id', verifyFBToken, async (req, res) => {
             try {
                 const id = req.params.id;
                 const result = await classesCollection.findOne({ _id: new ObjectId(id) });
@@ -278,6 +303,23 @@ async function run() {
                 res.send(result);
             } catch (error) {
                 console.error("Error adding new class:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+        app.patch('/myClass/:id', verifyFBToken, async (req, res) => {
+            try {
+                const id = req.params.id;
+                const updateData = req.body;
+
+                const result = await classesCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: updateData }
+                );
+
+                res.send(result);
+            } catch (error) {
+                console.error("Error updating class:", error);
                 res.status(500).send({ message: "Internal server error" });
             }
         });
