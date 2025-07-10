@@ -253,7 +253,18 @@ async function run() {
         });
 
 
-        
+        app.get('/my-class/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+                const result = await classesCollection.findOne({ _id: new ObjectId(id) });
+                res.send(result);
+            } catch (error) {
+                console.error("Error fetching class:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
 
         app.post('/classes', verifyFBToken, verifyTeacher, async (req, res) => {
             try {
