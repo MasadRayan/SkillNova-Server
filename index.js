@@ -235,11 +235,31 @@ async function run() {
 
 
         // classes api..................................................
-        app.post('/classes',verifyFBToken, verifyTeacher,  async (req, res) => {
+        app.get('/classes', verifyFBToken, async (req, res) => {
+            try {
+                const email = req.query.email;
+                const query = {};
+
+                if (email) {
+                    query.email = email;
+                }
+
+                const result = await classesCollection.find(query).toArray();
+                res.send(result);
+            } catch (error) {
+                console.error("Error fetching classes:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+        
+
+        app.post('/classes', verifyFBToken, verifyTeacher, async (req, res) => {
             try {
                 const newClass = req.body;
 
-                
+
                 newClass.totalEnrollment = 0;
                 newClass.createdAt = new Date();
 
@@ -250,6 +270,19 @@ async function run() {
                 res.status(500).send({ message: "Internal server error" });
             }
         });
+
+        app.delete('/classes/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+
+                const result = await classesCollection.deleteOne({ _id: new ObjectId(id) });
+                res.send(result);
+            } catch (error) {
+                console.error("Error deleting class:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
 
 
 
