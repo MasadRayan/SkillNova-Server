@@ -3,7 +3,7 @@ const app = express()
 require('dotenv').config();
 const cors = require('cors');
 const port = process.env.PORT || 5000
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const admin = require("firebase-admin");
 
 
@@ -115,15 +115,32 @@ async function run() {
 
 
         // teacher api........................................
-        app.get('/teachers/pending', verifyFBToken, verifyAdmin,  async (req, res) => {
+        app.get('/teachers/pending', verifyFBToken, verifyAdmin, async (req, res) => {
             try {
-                const pendingTeachers = await teachersCollections.find({ status: "pending" }).toArray();
-                res.send(pendingTeachers);
+                const page = parseInt(req.query.page) || 1; // default to page 1
+                const limit = parseInt(req.query.limit) || 10; // default to 10 per page
+                const skip = (page - 1) * limit;
+
+                const [pendingTeachers, total] = await Promise.all([
+                    teachersCollections.find({ status: "pending" })
+                        .skip(skip)
+                        .limit(limit)
+                        .toArray(),
+                    teachersCollections.countDocuments({ status: "pending" })
+                ]);
+
+                res.send({
+                    total,
+                    page,
+                    limit,
+                    pendingTeachers
+                });
             } catch (error) {
                 console.error("Error fetching pending teacher requests:", error);
                 res.status(500).send({ message: "Internal server error" });
             }
         });
+
 
         app.post('/teachers', verifyFBToken, async (req, res) => {
             try {
@@ -157,10 +174,40 @@ async function run() {
             }
         });
 
-        app.get('/trachers', async (req, res) => {
-            const result = await teachersCollections.find().toArray();
-            res.send(result)
-        })
+
+        app.patch('/teachers/:id/status', verifyFBToken, verifyAdmin, async (req, res) => {
+            const id = req.params.id;
+            const { status } = req.body;
+
+            try {
+                const result = await teachersCollections.updateOne(
+                    { _id: new ObjectId(id) },
+                    {
+                        $set: {
+                            status: status,
+                            updatedAt: new Date()
+                        }
+                    }
+                );
+                res.send(result);
+            } catch (error) {
+                console.error("Error updating teacher status:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+        app.delete('/teachers/:email', verifyFBToken, verifyAdmin, async (req, res) => {
+            const email = req.params.email;
+
+            try {
+                const result = await teachersCollections.deleteOne({ email: email });
+                res.send(result);
+            } catch (error) {
+                console.error("Error deleting teacher:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
 
 
 
