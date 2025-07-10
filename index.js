@@ -87,7 +87,33 @@ async function run() {
                 console.error(err);
                 res.status(500).send({ error: 'Internal Server Error' });
             }
-        })
+        });
+
+        app.get('/users', verifyFBToken, verifyAdmin,  async (req, res) => {
+            try {
+                const page = parseInt(req.query.page) || 0;
+                const limit = 10;
+                const skip = page * limit;
+
+                const users = await usersCollections.find()
+                    .skip(skip)
+                    .limit(limit)
+                    .toArray();
+
+                const total = await usersCollections.estimatedDocumentCount();
+
+                res.send({
+                    total,
+                    page,
+                    limit,
+                    data: users
+                });
+            } catch (error) {
+                console.error("Error fetching users:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
 
         app.post('/users', async (req, res) => {
             const email = req.body.email;
@@ -196,22 +222,7 @@ async function run() {
             }
         });
 
-        app.delete('/teachers/:email', verifyFBToken, verifyAdmin, async (req, res) => {
-            const email = req.params.email;
-
-            try {
-                const result = await teachersCollections.deleteOne({ email: email });
-                res.send(result);
-            } catch (error) {
-                console.error("Error deleting teacher:", error);
-                res.status(500).send({ message: "Internal server error" });
-            }
-        });
-
-
-
-
-
+        
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
