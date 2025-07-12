@@ -41,7 +41,8 @@ async function run() {
 
         const usersCollections = client.db("SkillNova").collection('users');
         const teachersCollections = client.db("SkillNova").collection('teachers');
-        const classesCollection = client.db("SkillNova").collection('classes')
+        const classesCollection = client.db("SkillNova").collection('classes');
+        const paymentsCollection = client.db("SkillNova").collection('payments');
 
         // custome Middleware...........................
         const verifyFBToken = async (req, res, next) => {
@@ -172,11 +173,11 @@ async function run() {
                 const skip = (page - 1) * limit;
 
                 const [pendingTeachers, total] = await Promise.all([
-                    teachersCollections.find({ status: "pending" })
+                    teachersCollections.find({ status: { $in: ["pending", "rejected"] } })
                         .skip(skip)
                         .limit(limit)
                         .toArray(),
-                    teachersCollections.countDocuments({ status: "pending" })
+                    teachersCollections.countDocuments({ status: { $in: ["pending", "rejected"] } })
                 ]);
 
                 res.send({
@@ -247,7 +248,7 @@ async function run() {
 
 
         // classes api..................................................
-        app.get('/classes', verifyFBToken, async (req, res) => {
+        app.get('/classes', async (req, res) => {
             try {
                 const email = req.query.email;
                 const query = {};
@@ -289,9 +290,7 @@ async function run() {
             }
         });
 
-
-
-        app.get('/my-class/:id', verifyFBToken, async (req, res) => {
+        app.get('/my-class/:id', async (req, res) => {
             try {
                 const id = req.params.id;
                 const result = await classesCollection.findOne({ _id: new ObjectId(id) });
@@ -302,9 +301,36 @@ async function run() {
             }
         });
 
+        app.get('/myEnrolledClasses', verifyFBToken, async (req, res) => {
+            try {
+                const email = req.query.email;
+
+                // get payment records for this student
+                const payments = await paymentsCollection.find({
+                    email: { $regex: `^${email}$`, $options: 'i' }
+                }).toArray();
+
+                // extract unique classIds
+                const classIds = payments.map(p => new ObjectId(p.classId));
+
+                if (!classIds.length) {
+                    return res.send([]);
+                }
+
+                // now find the class data
+                const enrolledClasses = await classesCollection.find({
+                    _id: { $in: classIds }
+                }).toArray();
+
+                res.send(enrolledClasses);
+            } catch (err) {
+                console.error("Error fetching enrolled classes:", err);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
 
 
-        app.post('/classes', verifyFBToken, verifyTeacher, async (req, res) => {
+        app.post('/classes', verifyFBToken, async (req, res) => {
             try {
                 const newClass = req.body;
 
@@ -353,6 +379,24 @@ async function run() {
 
 
         // payment............................................
+        app.get('/payments', verifyFBToken, async (req, res) => {
+            try {
+                const email = req.query.email;
+
+                const payments = await paymentsCollection.find({
+                    email: { $regex: `^${email}$`, $options: 'i' }
+                }).toArray();
+
+
+                res.send(payments);
+            } catch (err) {
+                console.error("Error fetching payments:", err);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+
         app.post('/create-payment-intent', async (req, res) => {
             const priceInCent = req.body.priceInCent
             try {
@@ -366,6 +410,39 @@ async function run() {
                 res.status(500).json({ error: error.message });
             }
         });
+
+        app.post('/payments', verifyFBToken, async (req, res) => {
+            try {
+                const paymentData = req.body;
+                const { classId } = paymentData;
+
+                // 1️⃣ Store payment in paymentsCollection
+                const paymentResult = await paymentsCollection.insertOne({
+                    ...paymentData,
+                    paidAtString: new Date().toISOString,
+                    paidAt: new Date()
+                });
+
+                // 2️⃣ Increment totalEnrollment of that class
+                const updateResult = await classesCollection.updateOne(
+                    { _id: new ObjectId(classId) },
+                    {
+                        $inc: {
+                            totalEnrollment: 1
+                        }
+                    }
+                );
+
+                res.send({
+                    paymentInserted: paymentResult.insertedId,
+                    enrollmentUpdated: updateResult.modifiedCount > 0
+                });
+            } catch (error) {
+                console.error("Error recording payment & updating enrollment:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
 
 
 
