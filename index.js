@@ -5,6 +5,7 @@ const cors = require('cors');
 const port = process.env.PORT || 5000
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const admin = require("firebase-admin");
+const stripe = require('stripe')(process.env.PAYMENT_KEY);
 
 
 
@@ -81,6 +82,17 @@ async function run() {
             const query = { email }
             const user = await usersCollections.findOne(query);
             if (!user || user.role !== 'teacher') {
+                return res.status(403).send({ message: "Forbiddem Access" });
+            }
+            next();
+        }
+
+        // verifyStudent........................................
+        const verifyStudent = async (req, res, next) => {
+            const email = req.decoded.email;
+            const query = { email }
+            const user = await usersCollections.findOne(query);
+            if (!user || user.role !== 'student') {
                 return res.status(403).send({ message: "Forbiddem Access" });
             }
             next();
@@ -252,7 +264,7 @@ async function run() {
             }
         });
 
-        app.get('/classes-paginated', verifyFBToken, verifyAdmin,  async (req, res) => {
+        app.get('/classes-paginated', verifyFBToken, verifyAdmin, async (req, res) => {
             try {
                 const page = parseInt(req.query.page) || 0;
                 const limit = 10;
@@ -276,6 +288,7 @@ async function run() {
                 res.status(500).send({ message: "Internal server error" });
             }
         });
+
 
 
         app.get('/my-class/:id', verifyFBToken, async (req, res) => {
@@ -336,6 +349,23 @@ async function run() {
             }
         });
 
+
+
+
+        // payment............................................
+        app.post('/create-payment-intent', async (req, res) => {
+            const priceInCent = req.body.priceInCent
+            try {
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount: priceInCent,
+                    currency: 'usd',
+                    payment_method_types: ['card'],
+                });
+                res.json({ clientSecret: paymentIntent.client_secret });
+            } catch (error) {
+                res.status(500).json({ error: error.message });
+            }
+        });
 
 
 
