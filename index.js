@@ -44,6 +44,7 @@ async function run() {
         const classesCollection = client.db("SkillNova").collection('classes');
         const paymentsCollection = client.db("SkillNova").collection('payments');
         const assignmentsCollection = client.db("SkillNova").collection('assignments');
+        const submittedAssignmentCollection = client.db("SkillNova").collection('submittedAssignment');
 
         // custome Middleware...........................
         const verifyFBToken = async (req, res, next) => {
@@ -379,14 +380,68 @@ async function run() {
 
 
         // Assignment api.....................................
-        app.post('/assignments', verifyFBToken, verifyTeacher,  async (req, res) => {
+        app.get('/assignments/:id', verifyFBToken, async (req, res) => {
+            try {
+                const classId = req.params.id;
+                const page = parseInt(req.query.page) || 0;
+                const limit = 10;
+                const skip = page * limit;
+
+                const assignments = await assignmentsCollection
+                    .find({ classId: classId })
+                    .skip(skip)
+                    .limit(limit)
+                    .toArray();
+
+                // Get total count for pagination metadata
+                const total = await assignmentsCollection.countDocuments({ classId: classId });
+
+                res.send({
+                    total,
+                    page,
+                    limit,
+                    data: assignments
+                });
+            } catch (error) {
+                console.error("Error fetching assignments:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+        app.get('/submittedAssignments/:assignmentId', verifyFBToken,   async (req, res) => {
+            try {
+                const assignmentId = req.params.assignmentId;
+                const page = parseInt(req.query.page) || 0;
+                const limit = 10;
+                const skip = page * limit;
+
+                const submissions = await submittedAssignmentCollection
+                    .find({ assignmentId: assignmentId })
+                    .skip(skip)
+                    .limit(limit)
+                    .toArray();
+
+                const total = await submittedAssignmentCollection.countDocuments({ assignmentId: assignmentId });
+
+                res.send({
+                    total,
+                    page,
+                    limit,
+                    data: submissions
+                });
+            } catch (error) {
+                console.error("Error fetching submissions:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+
+        app.post('/assignments', verifyFBToken, verifyTeacher, async (req, res) => {
             try {
                 const assignmentData = req.body;
                 const { classId } = assignmentData;
-
-                if (!classId) {
-                    return res.status(400).send({ message: "classId is required" });
-                }
 
                 // 1️⃣ Insert the new assignment
                 const newAssignment = {
@@ -408,6 +463,32 @@ async function run() {
                 });
             } catch (error) {
                 console.error("Error creating assignment:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+        app.post('/submitted-assignments', async (req, res) => {
+            try {
+                const submissionData = req.body;
+                const classId = submissionData.classId;
+
+                // Insert into submittedAssignmentCollection
+                const newSubmission = {
+                    ...submissionData,
+                    createdAt: new Date()
+                };
+                const insertResult = await submittedAssignmentCollection.insertOne(newSubmission);
+
+                // Increment totalSubmissions in classesCollection
+                await classesCollection.updateOne(
+                    { _id: new ObjectId(classId) },
+                    { $inc: { totalSubmissions: 1 } }
+                );
+
+                res.send(insertResult);
+            } catch (error) {
+                console.error("Error submitting assignment:", error);
                 res.status(500).send({ message: "Internal server error" });
             }
         });
