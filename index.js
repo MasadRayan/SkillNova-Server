@@ -43,6 +43,7 @@ async function run() {
         const teachersCollections = client.db("SkillNova").collection('teachers');
         const classesCollection = client.db("SkillNova").collection('classes');
         const paymentsCollection = client.db("SkillNova").collection('payments');
+        const assignmentsCollection = client.db("SkillNova").collection('assignments');
 
         // custome Middleware...........................
         const verifyFBToken = async (req, res, next) => {
@@ -290,7 +291,7 @@ async function run() {
             }
         });
 
-        app.get('/my-class/:id', async (req, res) => {
+        app.get('/my-class/:id', verifyFBToken, async (req, res) => {
             try {
                 const id = req.params.id;
                 const result = await classesCollection.findOne({ _id: new ObjectId(id) });
@@ -375,6 +376,41 @@ async function run() {
             }
         });
 
+
+
+        // Assignment api.....................................
+        app.post('/assignments', verifyFBToken, verifyTeacher,  async (req, res) => {
+            try {
+                const assignmentData = req.body;
+                const { classId } = assignmentData;
+
+                if (!classId) {
+                    return res.status(400).send({ message: "classId is required" });
+                }
+
+                // 1️⃣ Insert the new assignment
+                const newAssignment = {
+                    ...assignmentData,
+                    createdAt: new Date()
+                };
+                const insertResult = await assignmentsCollection.insertOne(newAssignment);
+
+                // 2️⃣ Update the totalAssignments count in the classes collection
+                const updateResult = await classesCollection.updateOne(
+                    { _id: new ObjectId(classId) },
+                    { $inc: { totalAssignments: 1 } }
+                );
+
+                res.send({
+                    message: "Assignment created and totalAssignments updated.",
+                    insertResult,
+                    updateResult
+                });
+            } catch (error) {
+                console.error("Error creating assignment:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
 
 
 
