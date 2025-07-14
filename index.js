@@ -45,6 +45,7 @@ async function run() {
         const paymentsCollection = client.db("SkillNova").collection('payments');
         const assignmentsCollection = client.db("SkillNova").collection('assignments');
         const submittedAssignmentCollection = client.db("SkillNova").collection('submittedAssignment');
+        const reviewsCollection = client.db("SkillNova").collection('reviews')
 
         // custome Middleware...........................
         const verifyFBToken = async (req, res, next) => {
@@ -267,10 +268,10 @@ async function run() {
             }
         });
 
-        app.get('/classes-paginated', verifyFBToken, verifyAdmin, async (req, res) => {
+        app.get('/classes-paginated', async (req, res) => {
             try {
                 const page = parseInt(req.query.page) || 0;
-                const limit = 10;
+                const limit = 9;
                 const skip = page * limit;
 
                 const classes = await classesCollection.find()
@@ -409,7 +410,7 @@ async function run() {
         });
 
 
-        app.get('/submittedAssignments/:assignmentId', verifyFBToken,   async (req, res) => {
+        app.get('/submittedAssignments/:assignmentId', verifyFBToken, async (req, res) => {
             try {
                 const assignmentId = req.params.assignmentId;
                 const page = parseInt(req.query.page) || 0;
@@ -556,6 +557,39 @@ async function run() {
                 });
             } catch (error) {
                 console.error("Error recording payment & updating enrollment:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+        // review...........................................
+        app.post('/reviews', async (req, res) => {
+            try {
+                const reviewData = req.body;
+                const { classId } = reviewData;
+
+                // 1️⃣ Insert the review
+                const newReview = { 
+                    ...reviewData,
+                    createdAt: new Date()
+                };
+                const reviewResult = await reviewsCollection.insertOne(newReview);
+
+                // 2️⃣ Increment rating in classesCollection
+                const updateResult = await classesCollection.updateOne(
+                    { _id: new ObjectId(classId) },
+                    {
+                        $inc: { rating: 1 }
+                    }
+                );
+
+                res.send({
+                    reviewInsertResult: reviewResult,
+                    classUpdateResult: updateResult
+                });
+
+            } catch (error) {
+                console.error("Error adding review & updating class:", error);
                 res.status(500).send({ message: "Internal server error" });
             }
         });
