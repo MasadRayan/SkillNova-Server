@@ -469,7 +469,7 @@ async function run() {
         });
 
 
-        app.post('/submitted-assignments', verifyFBToken,  async (req, res) => {
+        app.post('/submitted-assignments', verifyFBToken, async (req, res) => {
             try {
                 const submissionData = req.body;
                 const classId = submissionData.classId;
@@ -512,8 +512,6 @@ async function run() {
                 res.status(500).send({ message: "Internal server error" });
             }
         });
-
-
 
         app.post('/create-payment-intent', async (req, res) => {
             const priceInCent = req.body.priceInCent
@@ -563,13 +561,13 @@ async function run() {
 
 
         // review...........................................
-        app.post('/reviews', verifyFBToken,  async (req, res) => {
+        app.post('/reviews', verifyFBToken, async (req, res) => {
             try {
                 const reviewData = req.body;
                 const { classId } = reviewData;
 
                 // 1️⃣ Insert the review
-                const newReview = { 
+                const newReview = {
                     ...reviewData,
                     createdAt: new Date()
                 };
@@ -599,6 +597,39 @@ async function run() {
             const result = await reviewsCollection.find().toArray();
             res.send(result)
         })
+
+
+        // aggregate data.........................................
+        app.get('/dashboard/overview', async (req, res) => {
+            try {
+                // total users
+                const totalUsers = await usersCollections.countDocuments();
+
+                // total classes
+                const totalClasses = await classesCollection.countDocuments();
+
+                // total enrollments (sum of all classes' totalEnrollment)
+                const enrollmentAgg = await classesCollection.aggregate([
+                    {
+                        $group: {
+                            _id: null,
+                            total: { $sum: "$totalEnrollment" }
+                        }
+                    }
+                ]).toArray();
+
+                const totalEnrollments = enrollmentAgg[0]?.total || 0;
+
+                res.send({
+                    totalUsers,
+                    totalClasses,
+                    totalEnrollments
+                });
+            } catch (error) {
+                console.error("Error fetching dashboard data:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
 
 
 
