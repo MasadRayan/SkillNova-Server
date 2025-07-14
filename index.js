@@ -469,7 +469,7 @@ async function run() {
         });
 
 
-        app.post('/submitted-assignments', async (req, res) => {
+        app.post('/submitted-assignments', verifyFBToken,  async (req, res) => {
             try {
                 const submissionData = req.body;
                 const classId = submissionData.classId;
@@ -563,7 +563,7 @@ async function run() {
 
 
         // review...........................................
-        app.post('/reviews', async (req, res) => {
+        app.post('/reviews', verifyFBToken,  async (req, res) => {
             try {
                 const reviewData = req.body;
                 const { classId } = reviewData;
@@ -594,6 +594,11 @@ async function run() {
             }
         });
 
+
+        app.get('/reviews', async (req, res) => {
+            const result = await reviewsCollection.find().toArray();
+            res.send(result)
+        })
 
 
 
