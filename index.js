@@ -417,7 +417,7 @@ async function run() {
 
 
         // dashboard api.....................................
-        app.get('/student/dashboard', verifyFBToken, verifyStudent,  async (req, res) => {
+        app.get('/student/dashboard', verifyFBToken, verifyStudent, async (req, res) => {
             try {
                 const email = req.query.email;
 
@@ -447,7 +447,7 @@ async function run() {
         app.get('/teacher/dashboard', verifyFBToken, verifyTeacher, async (req, res) => {
             try {
                 const email = req.query.email;
-                
+
                 // 1. Get all classes of this teacher
                 const teacherClasses = await classesCollection.find({ email }).toArray();
                 const classIds = teacherClasses.map(cls => cls._id.toString());
@@ -482,6 +482,58 @@ async function run() {
                 res.status(500).send({ message: "Internal server error" });
             }
         });
+
+        app.get('/admin/dashboard', verifyFBToken, verifyAdmin, async (req, res) => {
+            try {
+                // Total users
+                const totalUsers = await usersCollections.estimatedDocumentCount();
+
+                // Total classes
+                const totalClasses = await classesCollection.estimatedDocumentCount();
+
+                // Total assignments given
+                const totalAssignments = await assignmentsCollection.estimatedDocumentCount();
+
+                // Total assignments submitted
+                const totalSubmittedAssignments = await submittedAssignmentCollection.estimatedDocumentCount();
+
+                // Total enrollments (sum of totalEnrollment across all classes)
+                const enrollmentAgg = await classesCollection.aggregate([
+                    {
+                        $group: {
+                            _id: null,
+                            total: { $sum: "$totalEnrollment" }
+                        }
+                    }
+                ]).toArray();
+                const totalEnrollments = enrollmentAgg[0]?.total || 0;
+
+                // Total amount earned (sum of all payments.amount)
+                const amountAgg = await paymentsCollection.aggregate([
+                    {
+                        $group: {
+                            _id: null,
+                            total: { $sum: { $toInt: "$amount" } }
+                        }
+                    }
+                ]).toArray();
+                const totalAmountEarned = amountAgg[0]?.total || 0;
+
+                // Send final data
+                res.send({
+                    totalUsers,
+                    totalClasses,
+                    totalAssignments,
+                    totalSubmittedAssignments,
+                    totalEnrollments,
+                    totalAmountEarned
+                });
+            } catch (error) {
+                console.error("Error fetching admin overview:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
 
 
 
