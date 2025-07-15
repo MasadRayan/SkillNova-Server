@@ -248,6 +248,43 @@ async function run() {
             }
         });
 
+        app.get('/teacher/rejected', verifyFBToken, async (req, res) => {
+            try {
+                const email = req.query.email;
+
+                const teacher = await teachersCollections.findOne({
+                    email: email,
+                    status: "rejected"
+                });
+
+                res.send({
+                    rejected: true,
+                    data: teacher
+                });
+            } catch (error) {
+                console.error("Error checking rejected teacher:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+        app.patch('/teacher/status/:email', async (req, res) => {
+            try {
+                const email = req.params.email;
+                const { status } = req.body;
+
+                const result = await teachersCollections.updateOne(
+                    { email: email },
+                    { $set: { status: status, updatedAt: new Date() } }
+                );
+
+                res.send(result);
+            } catch (error) {
+                console.error("Error updating teacher status:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
 
 
         // classes api..................................................
