@@ -416,6 +416,35 @@ async function run() {
         });
 
 
+        // dashboard api.....................................
+        app.get('/student/dashboard', async (req, res) => {
+            try {
+                const email = req.query.email;
+
+                if (!email) {
+                    return res.status(400).send({ message: "Email query parameter is required" });
+                }
+
+                // Count how many classes enrolled (paymentsCollection)
+                const enrolledCount = await paymentsCollection.countDocuments({ email: email });
+
+                // Count how many assignments submitted (submittedAssignmentCollection)
+                const submittedAssignmentsCount = await submittedAssignmentCollection.countDocuments({
+                    submittedByEmail: email
+                });
+
+                res.send({
+                    email,
+                    totalClassesEnrolled: enrolledCount,
+                    totalAssignmentsSubmitted: submittedAssignmentsCount
+                });
+            } catch (error) {
+                console.error("Error fetching student dashboard data:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
 
         // Assignment api.....................................
         app.get('/assignments/:id', verifyFBToken, async (req, res) => {
