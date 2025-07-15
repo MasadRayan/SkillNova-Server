@@ -417,7 +417,7 @@ async function run() {
 
 
         // dashboard api.....................................
-        app.get('/student/dashboard', async (req, res) => {
+        app.get('/student/dashboard', verifyFBToken, verifyStudent,  async (req, res) => {
             try {
                 const email = req.query.email;
 
@@ -440,6 +440,45 @@ async function run() {
                 });
             } catch (error) {
                 console.error("Error fetching student dashboard data:", error);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+        app.get('/teacher/dashboard', verifyFBToken, verifyTeacher, async (req, res) => {
+            try {
+                const email = req.query.email;
+                
+                // 1. Get all classes of this teacher
+                const teacherClasses = await classesCollection.find({ email }).toArray();
+                const classIds = teacherClasses.map(cls => cls._id.toString());
+
+                const totalClassesAdded = teacherClasses.length;
+
+                // 2. Get total assignments given for these classIds
+                const totalAssignmentsGiven = await assignmentsCollection.countDocuments({
+                    classId: { $in: classIds }
+                });
+
+                // 3. Get all payments for these classIds
+                const payments = await paymentsCollection.find({
+                    classId: { $in: classIds }
+                }).toArray();
+
+                const totalEnrollments = payments.length;
+
+                // 4. Calculate total amount earned
+                const totalAmountEarned = payments.reduce((acc, payment) => acc + parseInt(payment.amount), 0);
+
+                res.send({
+                    email,
+                    totalClassesAdded,
+                    totalAssignmentsGiven,
+                    totalEnrollments,
+                    totalAmountEarned
+                });
+
+            } catch (error) {
+                console.error("Error fetching teacher dashboard data:", error);
                 res.status(500).send({ message: "Internal server error" });
             }
         });
