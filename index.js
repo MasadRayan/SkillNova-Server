@@ -670,6 +670,35 @@ async function run() {
             }
         });
 
+        app.get('/payment-history/:email', verifyFBToken, verifyStudent,  async (req, res) => {
+            try {
+                const email = req.params.email;
+
+                // 1️⃣ Get all payments for this email
+                const payments = await paymentsCollection.find({
+                    email: { $regex: `^${email}$`, $options: 'i' }
+                }).toArray();
+
+                // 2️⃣ For each payment, get the class data
+                const detailedPayments = await Promise.all(payments.map(async (payment) => {
+                    const classData = await classesCollection.findOne({
+                        _id: new ObjectId(payment.classId)
+                    });
+
+                    return {
+                        ...payment,
+                        classInfo: classData
+                    };
+                }));
+
+                res.send(detailedPayments);
+            } catch (err) {
+                console.error("Error fetching payment history with class info:", err);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
         app.post('/create-payment-intent', async (req, res) => {
             const priceInCent = req.body.priceInCent
             try {
